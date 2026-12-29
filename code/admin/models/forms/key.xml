@@ -11,11 +11,6 @@
 					description="COM_API_FORM_DESC_KEY_USERID" 
 					required="true"  /> 
 
-		<field name="hash" type="hidden"
-            label="COM_API_FORM_LBL_KEY_HASH"
-            description="COM_API_FORM_DESC_KEY_HASH" 
-            filter="alnum" /> 
-
        <field name="domain" type="text"
                 
             label="COM_API_FORM_LBL_KEY_DOMAIN"

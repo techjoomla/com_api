@@ -35,14 +35,14 @@ class PlgAuthenticationTjapi extends CMSPlugin
 		// Load table
 		Table::addIncludePath(JPATH_ROOT . '/administrator/components/com_api/tables');
 		$table = Table::getInstance('Key', 'ApiTable');
-		$table->load(array('userid' => $userId));
 
-		if ($key == $table->hash)
+		// Only an active key may be used
+		if (!$table->load(array('userid' => (int) $userId, 'hash' => (string) $key, 'state' => 1)))
 		{
-			return true;
+			return false;
 		}
 
-		return false;
+		return hash_equals((string) $table->hash, (string) $key);
 	}
 
 	/**

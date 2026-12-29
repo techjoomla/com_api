@@ -17,9 +17,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Table\Table;
 
-require_once JPATH_SITE . '/components/com_api/vendors/php-jwt/src/JWT.php';
-
-use Firebase\JWT\JWT;
+require_once JPATH_SITE . '/components/com_api/libraries/security.php';
 
 /**
  * HTML Article View class for the Content component
@@ -29,6 +27,8 @@ use Firebase\JWT\JWT;
 class ApiViewApplogin extends HtmlView
 {
 	public $keyObj = null;
+
+	public $trustedOrigins = array();
 
 	/**
 	 * Execute and display a template script.
@@ -53,7 +53,13 @@ class ApiViewApplogin extends HtmlView
 			$app->redirect(Route::_('index.php?option=com_users&view=login&return=' . $url, false), $msg);
 		}
 
-		$this->keyObj = $this->getKey();
+		$this->keyObj         = $this->getKey();
+		$this->trustedOrigins = ApiSecurity::getTrustedOrigins();
+
+		// This page holds the user's API key, so only trusted addresses may show it in a frame and it must not be cached
+		$app->setHeader('Content-Security-Policy', "frame-ancestors 'self' " . implode(' ', $this->trustedOrigins), true);
+		$app->setHeader('Referrer-Policy', 'no-referrer', true);
+		$app->allowCache(false);
 
 		parent::display($tpl);
 	}
@@ -71,29 +77,15 @@ class ApiViewApplogin extends HtmlView
 		$user = Factory::getUser();
 		$id   = $user->id;
 
-		require_once JPATH_ADMINISTRATOR . '/components/com_api/models/key.php';
-		require_once JPATH_ADMINISTRATOR . '/components/com_api/models/keys.php';
+		$key = ApiSecurity::getActiveKey($id);
 
-		$kmodel = new ApiModelKey;
-		$model  = new ApiModelKeys;
-		$key    = null;
-
-		// Get login user hash
-		// $kmodel->setState('user_id', $user->id);
-
-		// $kmodel->setState('user_id', $id);
-		// $log_hash = $kmodel->getList();
-		$model->setState('user_id', $id);
-		$log_hash = $model->getItems();
-
-		$log_hash = (!empty($log_hash)) ? $log_hash[count($log_hash) - count($log_hash)] : $log_hash;
-
-		if (!empty($log_hash))
+		// Do not make a new key if an administrator has disabled the existing one
+		if ($key === '' && !ApiSecurity::hasKey($id))
 		{
-			$key = $log_hash->hash;
-		}
-		elseif ($key == null || empty($key))
-		{
+			require_once JPATH_ADMINISTRATOR . '/components/com_api/models/key.php';
+
+			$kmodel = new ApiModelKey;
+
 			// Create new key for user
 			$data = array (
 				'userid' => $user->id,
@@ -109,18 +101,12 @@ class ApiViewApplogin extends HtmlView
 
 			$result = $kmodel->save($data);
 
-			// $key  = $result->hash;
-
 			if (!$result)
 			{
 				return false;
 			}
 
-			// Load api key table
-			Table::addIncludePath(JPATH_ROOT . '/administrator/components/com_api/tables');
-			$table = Table::getInstance('Key', 'ApiTable');
-			$table->load(array('userid' => $user->id));
-			$key = $table->hash;
+			$key = ApiSecurity::getActiveKey($id);
 		}
 
 		if (!empty($key))
@@ -132,26 +118,8 @@ class ApiViewApplogin extends HtmlView
 
 			$obj->id = $id;
 
-			// Generate claim for jwt
-			$data = [
-				"id" => trim($id),
-				/*"iat" => '',
-				"exp" => '',
-				"aud" => '',
-				"sub" => ''"*/
-			];
-
-			// Using HS256 algo to generate JWT
-			$jwt = JWT::encode($data, trim($key), 'HS256');
-
-			if (isset($jwt) && $jwt != '')
-			{
-				$obj->jwt = $jwt;
-			}
-			else
-			{
-				$obj->jwt = false;
-			}
+			// Login token which expires soon and works once
+			$obj->jwt = ApiSecurity::createLoginToken($id, $key);
 		}
 		else
 		{

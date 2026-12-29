@@ -16,20 +16,38 @@ use Joomla\CMS\Session\Session;
 $base_url = Uri::base();
 $formToken = Session::getFormToken();
 $url = base64_encode($base_url.'tjlogin-registration');
+$jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
 ?>
 
 <script type="text/javascript">
 
+	// Only these addresses may receive the key. Set them in the API component options.
+	const trustedOrigins = <?php echo json_encode($this->trustedOrigins, $jsonFlags); ?>;
+
 	window.addEventListener('load', function () {
-		parent.postMessage(
-			'<?php echo json_encode($this->keyObj); ?>',
-			'*'
-		);
+		const message = JSON.stringify(<?php echo json_encode($this->keyObj, $jsonFlags); ?>);
+
+		// The browser delivers the message only if the parent page has the given address
+		trustedOrigins.forEach(function (origin) {
+			parent.postMessage(message, origin);
+		});
 	});
 	window.addEventListener("message",function(e) {
-		let msgData = JSON.parse(e.data);
-		if(msgData.message=="user_registered_in_app")
+		if (trustedOrigins.indexOf(e.origin) === -1)
+		{
+			return;
+		}
+
+		let msgData = null;
+
+		try {
+			msgData = JSON.parse(e.data);
+		} catch (error) {
+			return;
+		}
+
+		if(msgData && msgData.message=="user_registered_in_app")
 		{
 			window.location = "<?php echo $base_url;?>?option=com_users&task=user.logout&<?php echo $formToken;?>=1&return=<?php echo $url;?>";
 			//window.location ="<?php //echo $base_url;?>/tjlogin-registration";

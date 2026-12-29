@@ -69,10 +69,25 @@ abstract class ApiAuthentication extends CMSObject
 		$className    = 'APIAuthentication' . ucwords(self::getAuthMethod());
 
 		$auth_handler = new $className($params);
-		$user_id      = $auth_handler->authenticate();
+
+		// A request without a key or username is a guest request and not a failed attempt
+		$hasCredentials = $app->input->get('key', '', 'STRING') !== '' || self::getBearerToken()
+			|| $app->input->post->get('username', '', 'STRING') !== '';
+
+		if ($hasCredentials && ApiSecurity::isBlocked())
+		{
+			ApiError::raiseError(429, Text::_('COM_API_TOO_MANY_ATTEMPTS'), 'APIUnauthorisedException');
+		}
+
+		$user_id = $auth_handler->authenticate();
 
 		if ($user_id === false)
 		{
+			if ($hasCredentials)
+			{
+				ApiSecurity::addFailure();
+			}
+
 			self::setAuthError($auth_handler->getError());
 
 			return false;

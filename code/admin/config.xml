@@ -13,6 +13,10 @@
 		</field>
 		<field name="exclude_log" type="text" default="password,pass,passwd,pwd,key"
 			label="COM_API_EXCLD_WORDS" description="COM_API_EXCLD_WORDS_DESC" />
+		<field name="app_origins" type="textarea" default="" rows="3"
+			label="COM_API_CONFIG_APP_ORIGINS_LBL" description="COM_API_CONFIG_APP_ORIGINS_DESC" />
+		<field name="max_failed_attempts" type="number" default="20" min="0" filter="integer"
+			label="COM_API_CONFIG_MAX_FAILED_LBL" description="COM_API_CONFIG_MAX_FAILED_DESC" />
 	</fieldset>
 
 	<fieldset label="CORS" name="CORS">

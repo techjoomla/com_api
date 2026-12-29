@@ -426,35 +426,38 @@ class ApiPlugin extends CMSPlugin
 
 		$app = Factory::getApplication();
 
-		//  For exclude password from log
-		$params = ComponentHelper::getParams('com_api');
-		$excludes = $params->get('exclude_log');
+		// For exclude password from log
+		$params     = ComponentHelper::getParams('com_api');
+		$excludes   = $params->get('exclude_log', 'password,pass,passwd,pwd,key');
+		$redactions = array_filter(array_map('trim', explode(',', strtolower((string) $excludes))));
+
+		// The API key and login token are secrets, whatever the setting is
+		$redactions = array_merge($redactions, array('key', 'logintoken'));
+
 		$raw_post = file_get_contents('php://input');
-		$redactions = explode(",", $excludes);
-		$req_url = Uri::current() . '?' . Factory::getURI()->getQuery();
+		$query    = ApiSecurity::redact((array) Uri::getInstance()->getQuery(true), $redactions);
+		$req_url  = Uri::current() . '?' . Uri::buildQuery($query);
 
-		switch ($app->input->server->get('CONTENT_TYPE'))
+		$content_type = strtolower($app->input->server->get('CONTENT_TYPE', '', 'STRING'));
+		$json         = json_decode($raw_post, true);
+
+		if (is_array($json))
 		{
-			case 'application/x-www-form-urlencoded':
-			default:
-				mb_parse_str($raw_post, $post_data);
-				array_walk(
-					$post_data, function(&$value, $key, $redactions) {
-						$value = in_array($key, $redactions) ? '**REDACTED**' : $value;
-					}, $redactions
-				);
-				break;
-
-			case 'application/json':
-			case 'application/javascript':
-				$post_data = json_decode($raw_post);
-				array_walk(
-					$post_data, function(&$value, $key, $redactions) {
-						$value = (is_string($value) && in_array($key, $redactions)) ? '**REDACTED**' : $value;
-					}, $redactions
-				);
-				$post_data = json_encode($post_data, JSON_PRETTY_PRINT);
-				break;
+			$post_data = json_encode(ApiSecurity::redact($json, $redactions), JSON_PRETTY_PRINT);
+		}
+		elseif (trim($raw_post) === '')
+		{
+			$post_data = '';
+		}
+		elseif (strpos($content_type, 'application/x-www-form-urlencoded') === 0 && !preg_match('/^\s*[{\[]/', $raw_post))
+		{
+			mb_parse_str($raw_post, $post_data);
+			$post_data = ApiSecurity::redact($post_data, $redactions);
+		}
+		else
+		{
+			// Secrets cannot be found in an unknown format, so the body is not saved
+			$post_data = '[' . strlen($raw_post) . ' bytes not logged]';
 		}
 
 		$table = Table::getInstance('Log', 'ApiTable');

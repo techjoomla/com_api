@@ -13,28 +13,17 @@ use Joomla\CMS\Filesystem\File;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Table\Table;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
 
-$jwtBasePath = JPATH_SITE . '/components/com_api/vendors/php-jwt/src';
-$jwtFilePath = $jwtBasePath . '/JWT.php';
+$apiSecurityPath = JPATH_SITE . '/components/com_api/libraries/security.php';
 
-if (!File::exists($jwtFilePath))
+if (!File::exists($apiSecurityPath))
 {
 	return;
 }
 
-JLoader::import('JWT', $jwtBasePath);
-JLoader::import('DomainException', $jwtBasePath);
-JLoader::import('InvalidArgumentException', $jwtBasePath);
-JLoader::import('UnexpectedValueException', $jwtBasePath);
-JLoader::import('DateTime', $jwtBasePath);
-
-use Firebase\JWT\JWT;
-use Firebase\JWT\DomainException;
-use Firebase\JWT\InvalidArgumentException;
-use Firebase\JWT\UnexpectedValueException;
-use Firebase\JWT\DateTime;
+JLoader::register('ApiSecurity', $apiSecurityPath);
 
 /**
  * Class for Tjtokenlogin System Plugin
@@ -58,7 +47,6 @@ class PlgSystemTjtokenlogin extends CMSPlugin
 	 * @return  void
 	 *
 	 * @since   1.0.0
-	 * @throws  InvalidArgumentException
 	 */
 	public function onAfterInitialise()
 	{
@@ -84,58 +72,34 @@ class PlgSystemTjtokenlogin extends CMSPlugin
 			return false;
 		}
 
-		// Get id from payload
-		$loginTokenArray = explode('.', $loginToken);
-
-		if (!isset($loginTokenArray[1]))
+		if (ApiSecurity::isBlocked())
 		{
 			return false;
 		}
 
-		// Note - The token payload is a JSON string encoded as Base64
-		// And no keys are required to decode it.
-		$payload = $loginTokenArray[1];
-		$payload = base64_decode($payload);
-		$payload = json_decode($payload);
+		// Checks the signature, the expiry and the state of the key. A token works only once.
+		$credentials = ApiSecurity::useLoginToken($loginToken);
 
-		if (!isset($payload->id))
+		if ($credentials === false)
+		{
+			ApiSecurity::addFailure();
+
+			return false;
+		}
+
+		if ($this->app->login($credentials, array('silent' => true)) !== true)
 		{
 			return false;
 		}
 
-		// Load api key table
-		Table::addIncludePath(JPATH_ROOT . '/administrator/components/com_api/tables');
-		$table = Table::getInstance('Key', 'ApiTable');
-		$table->load(array('userid' => $payload->id));
-		$key = $table->hash;
+		$redirect = base64_decode($input->get->get('redirect', '', 'STRING'));
 
-		// Generate claim for jwt
-		// @TODO - set other claims
-		$data = [
-			"id" => trim($payload->id),
-			/*"iat" => '',
-			"exp" => '',
-			"aud" => '',
-			"sub" => ''*/
-		];
-
-		// We are using HS256 algo to generate JWT
-		$jwt = JWT::encode($data, trim($key), 'HS256');
-
-		if ($jwt !== $loginToken)
+		// Redirect only inside this site
+		if (!ApiSecurity::isSafeRedirect($redirect))
 		{
-			return false;
+			$redirect = Uri::root();
 		}
 
-		// @if (JFactory::getUser()->get('guest'))
-		// {
-
-		$this->app->login(array('id' => $payload->id, 'key' => $key), array('silent' => true));
-
-		$redirect = $input->get->get('redirect', '', 'STRING');
-		$redirect = base64_decode($redirect);
 		$this->app->redirect(Route::_($redirect, false));
-
-		// }
 	}
 }

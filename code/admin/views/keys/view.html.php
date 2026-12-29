@@ -130,6 +130,14 @@ class ApiViewKeys extends HtmlView
 			}
 		}
 
+		if ($canDo->get('core.edit'))
+		{
+			if (isset($this->items[0]))
+			{
+				JToolBarHelper::custom('keys.regenerate', 'refresh.png', 'refresh.png', 'COM_API_REGENERATE_KEY', true);
+			}
+		}
+
 		// Show trash and delete for components that uses the state field
 		if (isset($this->items[0]->state))
 		{

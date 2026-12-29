@@ -19,6 +19,7 @@ if (!Factory::getUser()->authorise('core.manage', 'com_api'))
 }
 
 require_once JPATH_SITE . '/components/com_api/defines.php';
+require_once JPATH_SITE . '/components/com_api/libraries/security.php';
 
 // Include dependancies
 
