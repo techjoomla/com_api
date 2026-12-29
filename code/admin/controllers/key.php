@@ -31,4 +31,27 @@ class ApiControllerKey extends FormController
 		$this->view_list = 'keys';
 		parent::__construct();
 	}
+
+	/**
+	 * Only a Super User may open the key of a Super User
+	 *
+	 * @param   array   $data  An array of input data.
+	 * @param   string  $key   The name of the key for the primary key.
+	 *
+	 * @return  boolean
+	 *
+	 * @since   3.0.3
+	 */
+	protected function allowEdit($data = array(), $key = 'id')
+	{
+		$id    = isset($data[$key]) ? (int) $data[$key] : 0;
+		$table = $this->getModel()->getTable();
+
+		if ($id && $table->load($id) && !ApiSecurity::canManageKeyOf($table->userid))
+		{
+			return false;
+		}
+
+		return parent::allowEdit($data, $key);
+	}
 }

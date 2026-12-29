@@ -15,6 +15,8 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\Data\DataObject;
 use Joomla\CMS\Table\Table;
 
+require_once JPATH_SITE . '/components/com_api/libraries/security.php';
+
 
 /**
  * Methods supporting a list of log records.
@@ -38,6 +40,12 @@ class ApiModelLogs extends ListModel
 			$config['filter_fields'] = array(
 				'user', 'u.name', 'hash', 'a.hash', 'ip_address', 'a.ip_address', 'time', 'a.time', 'request_method', 'a.request_method'
 			);
+		}
+
+		// Sorting by the key would let others work out its value
+		if (!ApiSecurity::isSuperUser())
+		{
+			$config['filter_fields'] = array_diff($config['filter_fields'], array('hash', 'a.hash'));
 		}
 
 		parent::__construct($config);
@@ -141,9 +149,15 @@ class ApiModelLogs extends ListModel
 			else
 			{
 				$search = $db->Quote('%' . $db->escape($search, true) . '%');
-				$query->where('a.request LIKE ' . $search . ' OR a.post_data LIKE ' . $search .
-					' OR u.name LIKE ' . $search . ' OR a.hash LIKE ' . $search
-				);
+				$where  = 'u.name LIKE ' . $search;
+
+				// Old rows can hold keys in these columns, so searching them would let others work out a key
+				if (ApiSecurity::isSuperUser())
+				{
+					$where .= ' OR a.request LIKE ' . $search . ' OR a.post_data LIKE ' . $search . ' OR a.hash LIKE ' . $search;
+				}
+
+				$query->where('( ' . $where . ' )');
 			}
 		}
 

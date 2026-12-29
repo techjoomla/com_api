@@ -215,16 +215,16 @@ if (! empty($this->extra_sidebar))
 								</td>
 							<?php endif; ?>
 							<td>
-								<a href="<?php echo 'index.php?option=com_api&task=key.edit&id='.(int) $item->id; ?>"><?php echo $item->name; ?></a>
+								<a href="<?php echo 'index.php?option=com_api&task=key.edit&id='.(int) $item->id; ?>"><?php echo $this->escape((string) $item->name); ?></a>
 								<div class="small"><?php echo Text::_('COM_API_USER_ID') . ': ' . $item->userid; ?></div>
 							</td>
 							<td>
 								<?php if (isset($item->checked_out) && $item->checked_out) : ?>
 									<?php echo HTMLHelper::_('jgrid.checkedout', $i, $item->editor, $item->checked_out_time, 'keys.', $canCheckin); ?>
 								<?php endif; ?>
-								<?php echo $item->domain; ?>
+								<?php echo $this->escape($item->domain); ?>
 							</td>
-							<td><?php echo $item->hash; ?></td>
+							<td><?php echo $this->escape(ApiSecurity::maskKey($item->hash)); ?></td>
 							<td><?php echo ($item->last_used == '0000-00-00 00:00:00') ? Text::_('JNEVER') : $item->last_used; ?></td>
 							<td class="center hidden-phone"><?php echo (int) $item->id; ?></td>
 						</tr>

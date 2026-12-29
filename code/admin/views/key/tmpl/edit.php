@@ -74,8 +74,10 @@ $document->addStyleSheet('components/com_api/assets/css/api.css');
 							<div class="controls"><?php echo $this->form->getInput('userid'); ?></div>
 						</div>
 						<div class="control-group">
-							<div class="control-label"><?php echo $this->form->getLabel('hash'); ?></div>
-							<div class="controls"><?php echo $this->form->getInput('hash'); ?></div>
+							<div class="control-label"><?php echo Text::_('COM_API_FORM_LBL_KEY_HASH'); ?></div>
+							<div class="controls">
+								<code><?php echo $this->escape(ApiSecurity::isSuperUser() ? (string) $this->item->hash : ApiSecurity::maskKey($this->item->hash)); ?></code>
+							</div>
 						</div>
 						<div class="control-group">
 							<div class="control-label"><?php echo $this->form->getLabel('domain'); ?></div>

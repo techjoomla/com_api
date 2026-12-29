@@ -176,10 +176,7 @@ class ApiTablekey extends Table
 		{
 			if (! $this->hash)
 			{
-				$string = $this->userid . time();
-
-				// @TODO : Better hashing algo
-				$this->hash = md5($string);
+				$this->hash = bin2hex(random_bytes(32));
 			}
 
 			return parent::store($updateNulls = false);

@@ -190,21 +190,21 @@ if (! empty($this->extra_sidebar))
 								<?php echo HTMLHelper::_('grid.id', $i, $item->id); ?>
 							</td>
 							<td>
-								<a href="index.php?option=com_api&view=logs&filter_search=<?php echo $item->hash; ?>"><?php echo $item->hash; ?></a>
+								<?php echo $this->escape(ApiSecurity::maskKey($item->hash)); ?>
 								<?php if ($item->name) : ?>
 								<br />
-								<a href="index.php?option=com_api&view=logs&filter_search=uid:<?php echo $item->uid; ?>"><?php echo $item->name; ?></a></td>
+								<a href="index.php?option=com_api&view=logs&filter_search=uid:<?php echo (int) $item->uid; ?>"><?php echo $this->escape($item->name); ?></a></td>
 								<?php else : echo Text::_('UNASSIGNED_HASH'); ?>
 								<?php endif; ?>
 							<td>
-								<a href="index.php?option=com_api&view=logs&filter_search=ip:<?php echo $item->ip_address; ?>"><?php echo $item->ip_address; ?></a>
+								<a href="index.php?option=com_api&view=logs&filter_search=ip:<?php echo rawurlencode($item->ip_address); ?>"><?php echo $this->escape($item->ip_address); ?></a>
 							</td>
-							<td><?php echo $item->time; ?></td>
+							<td><?php echo $this->escape($item->time); ?></td>
 							<td>
-								<a href="index.php?option=com_api&view=logs&filter_search=request_method:<?php echo $item->request_method; ?>"><?php echo $item->request_method; ?></a>
+								<a href="index.php?option=com_api&view=logs&filter_search=request_method:<?php echo rawurlencode($item->request_method); ?>"><?php echo $this->escape($item->request_method); ?></a>
 							</td>
-							<td><div class="request_container"><?php echo implode('&#8203;&', explode('&', $item->request)); ?></div></td>
-							<td><?php echo $item->post_data; ?></td>
+							<td><div class="request_container"><?php echo str_replace('&amp;', '&#8203;&amp;', $this->escape(ApiSecurity::maskUrl($item->request))); ?></div></td>
+							<td><?php echo $this->escape((string) $item->post_data); ?></td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>

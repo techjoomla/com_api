@@ -14,6 +14,8 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\Data\DataObject;
 
+require_once JPATH_SITE . '/components/com_api/libraries/security.php';
+
 /**
  * Methods supporting a list of keys records.
  *
@@ -37,6 +39,12 @@ class ApiModelKeys extends ListModel
 				'id', 'a.id', 'userid', 'a.userid', 'hash', 'a.hash', 'domain', 'a.domain', 'ordering', 'a.ordering', 'state', 'a.state',
 					'created_by', 'a.created_by', 'last_used', 'a.last_used', 'per_hour', 'a.per_hour'
 			);
+		}
+
+		// Sorting by the key would let others work out its value
+		if (!ApiSecurity::isSuperUser())
+		{
+			$config['filter_fields'] = array_diff($config['filter_fields'], array('hash', 'a.hash'));
 		}
 
 		parent::__construct($config);
@@ -150,7 +158,15 @@ class ApiModelKeys extends ListModel
 			else
 			{
 				$search = $db->Quote('%' . $db->escape($search, true) . '%');
-				$query->where('( userid.name LIKE ' . $search . ' OR  a.domain LIKE ' . $search . ' OR  a.hash LIKE ' . $search . ' )');
+				$where  = 'userid.name LIKE ' . $search . ' OR  a.domain LIKE ' . $search;
+
+				// Searching in the key would let others work out its value
+				if (ApiSecurity::isSuperUser())
+				{
+					$where .= ' OR  a.hash LIKE ' . $search;
+				}
+
+				$query->where('( ' . $where . ' )');
 			}
 		}
 
